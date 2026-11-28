@@ -1,0 +1,33 @@
+services:
+  game:
+    build: .
+    container_name: tien-gioi
+    restart: unless-stopped
+    init: true # Dùng tini làm PID 1 để chuyển tiếp tín hiệu SIGTERM và dọn tiến trình con
+    stop_grace_period: 30s # Cho server đủ thời gian lưu toàn bộ dữ liệu nhân vật trước khi tắt
+    ports:
+      # Khi dùng reverse proxy (Caddy/Nginx), chỉ mở cổng trên localhost để bắt buộc truy cập qua HTTPS/WSS:
+      - "127.0.0.1:2567:2567"
+      # Nếu muốn mở trực tiếp ra ngoài Internet (không qua proxy), dùng dòng dưới:
+      # - "2567:2567"
+    env_file:
+      - path: .env.production
+        required: false # Docker Compose >= 2.24: không có tệp thì bỏ qua
+    environment:
+      - NODE_ENV=production # Bắt buộc đặt production để vô hiệu hóa lệnh quản trị /give
+      - PORT=2567
+      - TIEN_GIOI_PROD=1 # Cổng 2567 chỉ cho bản chạy thật: server từ chối khởi động ở 2567 nếu thiếu cờ này (server/src/startup.ts)
+      - DATA_DIR=/app/data/players
+      - ASSETS_PRIVATE_DIR=/assets-private # Gói tài nguyên RIÊNG (mục 63); thiếu manifest.json = TẮT
+    volumes:
+      - tien-gioi-data:/app/data/players
+      # Gói hình cấm phân phối lại: CHỈ ĐỌC (docs/THIET_KE_GOI_TAI_NGUYEN_RIENG.md); thư mục chủ thiếu thì Docker tạo thư mục rỗng = tắt
+      - ${ASSETS_PRIVATE_DIST:-/mnt/data/assets-private/dist}:/assets-private:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m" # Xoay vòng log của container: tối đa 5 tệp x 10 MB (docs/TRIEN_KHAI.md mục 5.1)
+        max-file: "5"
+
+volumes:
+  tien-gioi-data:
